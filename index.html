@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Дартс: счётчик 301 и 501</title>
+<meta name="claude:search" content="Счётчик очков для дартса на 2–4 игроков в играх 301 и 501. Игрок нажимает на поле мишени, видит очки за попадание, а приложение ведёт остаток и очередь ходов. Darts scoreboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#eef1ec;--panel:#fff;--ink:#17231d;--mute:#5d6b63;--line:#ccd4ce;--green:#1b7a45}
+:root[data-theme="dark"]{--bg:#14211b;--panel:#1d2e26;--ink:#eef3ea;--mute:#9db0a4;--line:#34493e;--green:#4bbd7c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;overflow-x:hidden;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+
+/* Одна колонка: настройки, мишень, под ней общая панель */
+main{max-width:900px;min-height:100vh;margin:auto;padding:16px;display:flex;flex-direction:column;gap:18px;overflow-y:clip}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#boardWrap{position:relative;z-index:2;width:min(100%,max(300px,60vh));margin:14px auto 0}
+
+/* Панель: слева текущий ход, справа игроки и очки */
+#panel{--pc:#888;display:grid;grid-template-columns:1fr 1fr;background:var(--panel);border:1px solid var(--line);
+  border-top:5px solid var(--pc);border-radius:16px;overflow:hidden;transition:border-top-color .3s}
+#status{padding:16px;display:flex;flex-direction:column;gap:12px;border-right:1px solid var(--line)}
+#players{display:flex;flex-direction:column;justify-content:center}
+@media (max-width:700px){
+  #panel{grid-template-columns:1fr}
+  #status{border-right:0;border-bottom:1px solid var(--line)}
+}
+
+select,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+#theme{margin-left:auto;font-size:18px;line-height:1}
+.num{font-family:Oswald,"Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+#readout{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
+#pts{font-size:40px;font-weight:600;line-height:1.1}
+
+#board{width:100%;display:block;overflow:visible;touch-action:manipulation}
+#board [data-v]{stroke:#c4c4c4;stroke-width:.7;cursor:pointer}
+#board [data-v]:hover{filter:brightness(1.35)}
+#board .hit{stroke:#ffd93b;stroke-width:3}
+#board text{fill:#fff;font:600 17px Oswald,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#dl,#sl{pointer-events:none}
+.fl{fill:var(--fl);stroke:rgba(0,0,0,.45);stroke-width:.6;stroke-linejoin:round}
+
+.pl{--pc:#888;display:flex;align-items:center;gap:10px;padding:8px 14px;border-left:6px solid transparent}
+.pl+.pl{border-top:1px solid var(--line)}
+.pl.on{background:var(--bg);border-left-color:var(--pc)}
+.pl b{font-size:36px;font-weight:600;line-height:1.3;min-width:2.6ch;text-align:right}
+.pl input[data-i]{flex:1;min-width:0;font:inherit;color:inherit;background:transparent;border:0;border-bottom:1px dashed var(--mute);padding:4px 0}
+.pl input[type=color]{width:28px;height:28px;padding:0;border:2px solid var(--line);border-radius:50%;background:none;cursor:pointer;flex:none}
+.pl input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.pl input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+.pl input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
+.ord{display:flex;flex-direction:column;gap:2px}
+.ord button{padding:2px 7px;font-size:13px;line-height:1.1;border-radius:5px}
+
+.darts{display:flex;gap:8px}
+.darts span{flex:1;text-align:center;border:1px dashed var(--line);border-radius:8px;padding:8px;font-size:22px}
+#msg{min-height:45px;margin:0;color:var(--green);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.row button{flex:1}
+
+/* эффекты попадания */
+.hitVal{position:absolute;pointer-events:none;transform:translate(-50%,-50%);font:700 32px Oswald,sans-serif;color:#fff;
+  text-shadow:0 0 6px #000,0 2px 4px #000;opacity:0;animation:popVal .9s ease-out forwards;z-index:7;white-space:nowrap}
+@keyframes popVal{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-80%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-180%) scale(1)}}
+.ripple{position:absolute;pointer-events:none;border:3px solid #ffd93b;border-radius:50%;transform:translate(-50%,-50%);animation:ripple .5s ease-out forwards;z-index:4}
+@keyframes ripple{0%{opacity:.9;width:8px;height:8px}100%{opacity:0;width:70px;height:70px}}
+
+/* экран победы */
+#winScreen{position:fixed;inset:0;display:none;place-items:center;z-index:70;background:rgba(10,16,13,.38)}
+#winScreen.show{display:grid}
+.winCard{text-align:center;padding:40px 44px;border-radius:20px;background:var(--panel);box-shadow:0 20px 60px rgba(0,0,0,.5);animation:pop .5s cubic-bezier(.3,1.5,.5,1)}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+.winCard .crown{font-size:60px;animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-10px) rotate(4deg)}}
+.winCard h2{margin:12px 0 4px;font:600 22px Oswald,sans-serif;letter-spacing:1px;color:var(--mute)}
+.winCard .winName{font:600 46px Oswald,sans-serif;margin:0 auto 6px;word-break:break-word;max-width:9ch}
+.winCard .sub{color:var(--mute);margin:0 0 24px}
+.winCard button{font-size:18px;padding:12px 28px}
+#fw{position:fixed;inset:0;pointer-events:none;z-index:61;display:none}
+#fw.show{display:block}
+/* ---------- телефоны и сенсорные экраны ---------- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,select,input,label{touch-action:manipulation}
+#board,button{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+
+/* подсветка сектора не «залипает» после касания */
+@media (hover:none){
+  #board [data-v]:hover{filter:none}
+}
+
+@media (max-width:700px),(max-height:520px) and (min-width:560px) and (orientation:landscape){
+  main{min-height:0;padding:10px;gap:12px;overflow:clip}
+  #boardWrap{margin-top:4px}
+  #sl g{filter:none}                       /* тень без размытия: анимация легче */
+
+  /* настройки внизу, ровной сеткой */
+  .bar{order:3;display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+  .bar select,.bar button{width:100%;min-width:0;min-height:44px}
+  #theme{grid-column:3;grid-row:1;margin:0}
+  .bar label{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:44px}
+  #dbl{width:22px;height:22px;flex:none}
+  #new{grid-column:2/-1}
+
+  /* панель хода и игроков */
+  #status{padding:12px;gap:10px}
+  .row button{min-height:48px}
+  .pl{padding:8px 10px;gap:8px}
+  .pl b{font-size:32px}
+  .pl input[type=color]{width:36px;height:36px}
+  .ord{flex-direction:row;gap:4px}
+  .ord button{width:36px;height:40px;padding:0}
+  .ord:not(:has(button:not(:disabled))){display:none}   /* после первого броска стрелки не нужны */
+
+  .winCard{padding:24px;max-width:calc(100vw - 32px);max-height:calc(100vh - 24px);overflow:auto}
+}
+
+/* телефон горизонтально: мишень слева, панель справа */
+@media (max-height:520px) and (min-width:560px) and (orientation:landscape){
+  main{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start}
+  #boardWrap{position:sticky;top:10px;width:min(48vw,calc(100vh - 20px));margin:0}
+  #panel{grid-template-columns:1fr}
+  #status{border-right:0;border-bottom:1px solid var(--line)}
+  .bar{grid-column:1/-1}
+  .winCard .crown{font-size:36px}
+  .winCard .winName{font-size:34px}
+  .winCard .sub{margin-bottom:12px}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <select id="mode" aria-label="Вариант игры"><option value="301" selected>301</option><option value="501">501</option></select>
+    <select id="count" aria-label="Количество игроков"><option value="2">2 игрока</option><option value="3">3 игрока</option><option value="4">4 игрока</option></select>
+    <label><input type="checkbox" id="dbl" checked> финиш только удвоением</label>
+    <button id="shuffle">🎲 Перемешать игроков</button>
+    <button id="new">Новая игра</button>
+    <button id="theme" aria-label="Переключить тему" title="Светлая/тёмная тема">🌙</button>
+  </div>
+
+  <div id="boardWrap">
+    <svg id="board" viewBox="-228 -228 456 456" role="img" aria-label="Мишень для дартса"></svg>
+  </div>
+
+  <section id="panel">
+    <div id="status">
+      <div id="readout" aria-live="polite"><div id="name">Нажмите на поле мишени</div><div id="pts" class="num"></div></div>
+      <div class="darts num" id="darts"></div>
+      <p id="msg" aria-live="polite"></p>
+      <div class="row"><button id="miss">Мимо (0)</button><button id="undo">Отменить бросок</button></div>
+    </div>
+    <div id="players"></div>
+  </section>
+</main>
+
+<canvas id="fw"></canvas>
+<div id="winScreen" role="dialog" aria-live="assertive">
+  <div class="winCard">
+    <div class="crown">👑</div>
+    <h2>ПОБЕДА</h2>
+    <p class="winName" id="winName"></p>
+    <p class="sub">Поздравляем с выигрышем!</p>
+    <button id="winNew">Новая игра</button>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
+const board=$('board'), boardWrap=$('boardWrap');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FLY=calm?1:480;       // длительность полёта, мс
+const WOBBLE=calm?1:450;    // дрожание после втыкания, мс
+
+/* ---------- мишень ---------- */
+const order=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const pt=(r,a)=>`${(r*Math.sin(a)).toFixed(2)} ${(-r*Math.cos(a)).toFixed(2)}`;
+let svg=`<defs>
+  <clipPath id="cBoard"><circle r="226"/></clipPath>
+  <filter id="fBlur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.8"/></filter>
+</defs><circle r="226" fill="#151515"/>`;
+order.forEach((n,i)=>{
+  const a=(i*18-9)*Math.PI/180, b=(i*18+9)*Math.PI/180, dark=i%2===0;
+  const single=dark?'#202020':'#f0e2bd', ring=dark?'#d32f2f':'#1f8a4c';
+  [[16,95,1,single],[95,115,3,ring],[115,170,1,single],[170,190,2,ring]].forEach(([r1,r2,m,c])=>{
+    svg+=`<path fill="${c}" data-v="${n}" data-m="${m}" d="M${pt(r1,a)}L${pt(r2,a)}A${r2} ${r2} 0 0 1 ${pt(r2,b)}L${pt(r1,b)}A${r1} ${r1} 0 0 0 ${pt(r1,a)}Z"/>`;
+  });
+  const [x,y]=pt(208,i*18*Math.PI/180).split(' ');
+  svg+=`<text x="${x}" y="${y}">${n}</text>`;
+});
+svg+=`<circle r="16" fill="#1f8a4c" data-v="25" data-m="1"/><circle r="7" fill="#d32f2f" data-v="50" data-m="1"/>
+<circle r="223" fill="none" stroke="#8a8a8a" stroke-width="5" pointer-events="none"/>
+<g id="sl" clip-path="url(#cBoard)"></g><g id="dl"></g>`;
+board.innerHTML=svg;
+const dl=$('dl'), sl=$('sl');
+
+/* ---------- тема ---------- */
+let theme;
+try{theme=localStorage.getItem('darts-theme');}catch(e){}
+theme=theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+function applyTheme(){
+  document.documentElement.dataset.theme=theme;
+  $('theme').textContent=theme==='dark'?'☀️':'🌙';
+  try{localStorage.setItem('darts-theme',theme);}catch(e){}
+}
+$('theme').onclick=()=>{theme=theme==='dark'?'light':'dark';applyTheme();};
+applyTheme();
+
+/* ---------- состояние ---------- */
+const players=['#e53935','#1e88e5','#43a047','#fb8c00'].map(color=>({name:'',color}));
+const who=i=>players[i].name.trim()||`Игрок ${i+1}`;
+let S, history=[], uid=0, fly=null, winTimer=null;
+const started=()=>history.length>0;
+const showMsg=()=>$('msg').textContent=S.msg.replace(/\{(\d)\}/g,(_,i)=>who(+i));
+const show=(label,points)=>{$('name').textContent=label;$('pts').textContent=points===''?'':'+'+points;};
+
+function fresh(){
+  const start=+$('mode').value;
+  return {start,dbl:$('dbl').checked,scores:Array(+$('count').value).fill(start),turn:0,turnStart:start,
+    darts:[],marks:[],winner:null,msg:'Сейчас ход: {0}. Можно перемешать игроков до первого броска.'};
+}
+
+function throwDart(v,m,label,pos){
+  if(S.winner!==null)return;
+  history.push(JSON.stringify(S));
+  if(S.darts.length===3){S.darts=[];S.marks=[];}       // новый ход — старые дротики выдёргиваются
+  const p=S.turn, points=v*m, left=S.scores[p]-points;
+  S.darts.push(points);
+  if(pos){fly=++uid;S.marks.push({...pos,p,id:fly});}
+  const bust=left<0||(S.dbl&&(left===1||(left===0&&!(m===2||v===50))));
+  if(bust){S.scores[p]=S.turnStart;next(`{${p}}: перебор, очки хода не засчитаны.`);}
+  else{
+    S.scores[p]=left;
+    if(left===0){S.winner=p;S.msg=`Победа: {${p}}!`;}
+    else if(S.darts.length===3)next(`{${p}}: набрано ${S.turnStart-left}.`);
+    else S.msg=`Сейчас ход: {${p}}. Осталось бросков: ${3-S.darts.length}.`;
+  }
+  show(label,points);
+  render();
+  if(S.winner!==null)winTimer=setTimeout(celebrate,FLY+WOBBLE);
+}
+function next(text){
+  S.turn=(S.turn+1)%S.scores.length;
+  S.turnStart=S.scores[S.turn];
+  S.msg=`${text} Сейчас ход: {${S.turn}}.`;
+  while(S.darts.length<3)S.darts.push('–');
+}
+
+/* порядок игроков меняется только до первого броска */
+function swapPlayers(i,j){
+  if(S.winner!==null||started()||j<0||j>=S.scores.length)return;
+  [players[i],players[j]]=[players[j],players[i]];
+  render();
+}
+function shufflePlayers(){
+  const n=S.scores.length;
+  if(S.winner!==null||started()||n<2)return;
+  for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[players[i],players[j]]=[players[j],players[i]];}
+  S.msg='Порядок перемешан. Сейчас ход: {0}.';
+  render();
+}
+
+function render(){
+  const n=S.scores.length, canOrder=S.winner===null&&!started(), act=S.winner??S.turn;
+  $('panel').style.setProperty('--pc',players[act].color);
+  $('players').innerHTML=S.scores.map((s,i)=>`
+    <div class="pl${i===act?' on':''}" style="--pc:${players[i].color}">
+      <div class="ord">
+        <button data-up="${i}" title="Выше"${i===0||!canOrder?' disabled':''}>▲</button>
+        <button data-down="${i}" title="Ниже"${i===n-1||!canOrder?' disabled':''}>▼</button>
+      </div>
+      <input type="color" data-c="${i}" value="${players[i].color}" title="Цвет игрока" aria-label="Цвет игрока ${i+1}">
+      <input data-i="${i}" maxlength="20" placeholder="Игрок ${i+1}" aria-label="Имя игрока ${i+1}" autocomplete="off">
+      <b class="num">${s}</b>
+    </div>`).join('');
+  $('players').querySelectorAll('[data-i]').forEach(el=>el.value=players[+el.dataset.i].name);
+  $('darts').innerHTML=[0,1,2].map(i=>`<span>${S.darts[i]??'&nbsp;'}</span>`).join('');
+  showMsg();
+  $('undo').disabled=!history.length;
+  $('miss').disabled=S.winner!==null;
+  $('shuffle').disabled=!canOrder||n<2;
+  drawDarts();
+}
+function mark(el){board.querySelector('.hit')?.classList.remove('hit');el?.classList.add('hit');}
+
+/* ---------- 3D-геометрия дротика ----------
+   Единица = 1 мм. Мишень лежит в плоскости z=0, ось z направлена к игроку, y — вниз. */
+const CAM=1100;             // расстояние от камеры до мишени
+const Z0=700, HAND_Y=150;   // откуда вылетает дротик
+const SINK=9;               // глубина втыкания иглы
+
+const at=(p,v,s)=>[p[0]+v[0]*s,p[1]+v[1]*s,p[2]+v[2]*s];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const unit=v=>{const l=Math.hypot(...v);return v.map(c=>c/l);};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const LIGHT=unit([-.35,-.55,.76]);
+
+/* проекции: перспектива камеры и тень на плоскость мишени */
+const camera=([x,y,z])=>{const k=CAM/(CAM-Math.min(z,CAM-150));return [x*k,y*k,k];};
+const shadow=([x,y,z])=>[x+z*.35,y+z*.55,1];
+const f=n=>n.toFixed(1);
+
+/* тело вращения между точками A и B; w — доля толщины, sh — сдвиг блика к свету */
+function tube(A,B,r1,r2,proj,w=1,sh=0){
+  let [x1,y1,k1]=proj(A), [x2,y2,k2]=proj(B);
+  const l=Math.hypot(x2-x1,y2-y1)||1, nx=(y1-y2)/l, ny=(x2-x1)/l;
+  r1*=k1;r2*=k2;
+  const side=nx+ny<0?sh:-sh;
+  x1+=nx*r1*side;y1+=ny*r1*side;x2+=nx*r2*side;y2+=ny*r2*side;
+  r1*=w;r2*=w;
+  return `M${f(x1+nx*r1)} ${f(y1+ny*r1)}L${f(x2+nx*r2)} ${f(y2+ny*r2)}A${f(r2)} ${f(r2)} 0 0 0 ${f(x2-nx*r2)} ${f(y2-ny*r2)}L${f(x1-nx*r1)} ${f(y1-ny*r1)}A${f(r1)} ${f(r1)} 0 0 0 ${f(x1+nx*r1)} ${f(y1+ny*r1)}Z`;
+}
+
+/* профиль лепестка: [расстояние от острия, расстояние от оси] */
+const FIN=[[106,1.5],[119,18],[144,20],[150,15],[146,1.5]];
+
+/* H — видимое начало иглы, ax — направление от острия к хвосту, sink — скрытая в мишени часть */
+function dartShape(H,ax,roll,sink){
+  const P=s=>at(H,ax,Math.max(s-sink,0));
+  const U=unit(cross(ax,[0,1,0])), V=cross(ax,U);
+  const fins=[0,1,2,3].map(i=>{
+    const t=roll+i*Math.PI/2, c=Math.cos(t), s=Math.sin(t);
+    const out=at(at([0,0,0],U,c),V,s), normal=at(at([0,0,0],U,-s),V,c);
+    const path=proj=>'M'+FIN.map(([len,r])=>{const q=proj(at(P(len),out,r));return f(q[0])+' '+f(q[1]);}).join('L')+'Z';
+    return {z:out[2],path,dark:.5*(1-Math.abs(dot(normal,LIGHT)))};
+  }).sort((a,b)=>a.z-b.z);
+
+  const metal=(s1,s2,r1,r2)=>
+    `<path fill="#4f575d" d="${tube(P(s1),P(s2),r1,r2,camera)}"/>`+
+    `<path fill="#a9b2b9" d="${tube(P(s1),P(s2),r1,r2,camera,.68,.2)}"/>`+
+    `<path fill="#f3f6f8" d="${tube(P(s1),P(s2),r1,r2,camera,.24,.35)}"/>`;
+  const finSvg=q=>{const d=q.path(camera);return `<path class="fl" d="${d}"/><path d="${d}" fill="#000" opacity="${q.dark.toFixed(2)}"/>`;};
+
+  /* насечки на бочонке */
+  let grip='';
+  for(let s=42;s<=74;s+=4){
+    const [x,y,k]=camera(P(s)), [x2,y2]=camera(P(s+1));
+    const l=Math.hypot(x2-x,y2-y)||1, nx=(y-y2)/l*4*k, ny=(x2-x)/l*4*k;
+    grip+=`M${f(x+nx)} ${f(y+ny)}L${f(x-nx)} ${f(y-ny)}`;
+  }
+  const width=camera(P(58))[2]*1.1;
+
+  const body=metal(0,33,.5,1.5)+metal(33,80,3.2,4.3)+
+    `<path d="${grip}" fill="none" stroke="#23292d" stroke-opacity=".5" stroke-width="${f(width)}"/>`+
+    `<path class="fl" d="${tube(P(81),P(85),3.4,3,camera)}"/>`+
+    finSvg(fins[0])+finSvg(fins[1])+
+    `<path fill="#202428" d="${tube(P(86),P(146),2.3,2,camera)}"/>`+
+    `<path fill="#767e85" d="${tube(P(86),P(146),2.3,2,camera,.3,.35)}"/>`+
+    finSvg(fins[2])+finSvg(fins[3]);
+
+  const shade=`<path d="${tube(P(0),P(33),.8,1.5,shadow)}${tube(P(33),P(80),3.2,4.3,shadow)}${tube(P(80),P(146),2.3,2,shadow)}"/>`+
+    fins.map(q=>`<path d="${q.path(shadow)}"/>`).join('');
+  return {body,shade};
+}
+
+/* Парабола от руки до точки попадания. Дротик всегда направлен по касательной к траектории. */
+function pose(d,z){
+  const kx=(d.h-d.x)/Z0, q=(HAND_Y-d.y-d.k*Z0)/(Z0*Z0);
+  return {H:[d.x+kx*z,d.y+d.k*z+q*z*z,z],ax:unit([kx,d.k+2*q*z,1])};
+}
+
+/* ---------- дротики на экране ---------- */
+const live=new Map();       // id -> {d,g,s,flying,gone}
+
+function paint(o,H,ax,roll,sink,alpha=1){
+  const {body,shade}=dartShape(H,ax,roll,sink);
+  o.g.innerHTML=body;
+  o.s.innerHTML=shade;
+  o.g.setAttribute('opacity',alpha.toFixed(2));
+  o.s.setAttribute('opacity',(alpha*.5*Math.max(0,1-H[2]/450)).toFixed(2));
+}
+function paintStuck(o){
+  const {H,ax}=pose(o.d,0);
+  paint(o,H,ax,o.d.r,SINK);
+}
+function dropDart(o){o.gone=true;o.g.remove();o.s.remove();}
+
+/* синхронизирует дротики с S.marks: лишние выдёргивает, новые добавляет */
+function drawDarts(){
+  const want=new Set(S.marks.map(d=>d.id));
+  live.forEach((o,id)=>{if(!want.has(id)){live.delete(id);pullDart(o);}});
+  S.marks.forEach(d=>{
+    let o=live.get(d.id);
+    if(!o){
+      o={d,g:document.createElementNS(NS,'g'),s:document.createElementNS(NS,'g')};
+      o.s.setAttribute('filter','url(#fBlur)');
+      dl.append(o.g);sl.append(o.s);
+      live.set(d.id,o);
+      if(d.id===fly)launchDart(o);else paintStuck(o);
+    }
+    o.g.style.setProperty('--fl',players[d.p].color);
+  });
+  fly=null;
+}
+
+function launchDart(o){
+  const d=o.d;
+  let t0=null;
+  o.flying=true;
+  const step=now=>{
+    if(o.gone)return;
+    t0??=now;
+    const t=now-t0;
+    if(t<FLY){                                   // полёт с вращением вокруг оси
+      const u=t/FLY, {H,ax}=pose(d,Z0*(1-u));
+      paint(o,H,ax,d.r+(1-u)*4,0,Math.min(1,u*8));
+    }else{
+      o.flying=false;
+      const w=(t-FLY)/WOBBLE;
+      if(w>=1){paintStuck(o);return;}
+      const {H,ax}=pose(d,0);                    // игла входит в мишень, хвост затухающе дрожит
+      const a=.17*Math.exp(-4.5*w)*Math.sin(w*Math.PI*7);
+      paint(o,H,unit([ax[0]+a*.3,ax[1]+a,ax[2]]),d.r,SINK*Math.min(1,(t-FLY)/30));
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/* дротик вытягивается из мишени вдоль своей оси */
+function pullDart(o){
+  if(o.flying||calm){dropDart(o);return;}
+  o.gone=true;
+  const {H,ax}=pose(o.d,0);
+  let t0=null;
+  const step=now=>{
+    t0??=now;
+    const u=(now-t0)/260;
+    if(u>=1){dropDart(o);return;}
+    const dist=130*u*u;
+    paint(o,at(H,ax,Math.max(0,dist-SINK)),ax,o.d.r,Math.max(0,SINK-dist),1-u);
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/* всплывающие очки и круг в точке попадания */
+function hitFx(cx,cy,points,delay){
+  setTimeout(()=>{
+    const r=boardWrap.getBoundingClientRect(), x=cx-r.left+'px', y=cy-r.top+'px';
+    const val=document.createElement('div'), rip=document.createElement('div');
+    val.className='hitVal';val.textContent='+'+points;
+    if(points>=50)val.style.color='#ffd93b';else if(points>=40)val.style.color='#ffb347';
+    rip.className='ripple';
+    val.style.left=rip.style.left=x;val.style.top=rip.style.top=y;
+    boardWrap.append(rip,val);
+    setTimeout(()=>{rip.remove();val.remove();},950);
+  },delay);
+}
+
+/* ---------- события ---------- */
+board.addEventListener('click',e=>{
+  if(S.winner!==null)return;
+  const el=e.target, v=+(el.dataset.v||0), m=+(el.dataset.m||1);
+  const label=!v?'Мимо':v===50?'Яблочко':v===25?'Внешнее яблочко':m===3?`Утроение ${v}`:m===2?`Удвоение ${v}`:`Сектор ${v}`;
+  let pos=null;
+  if(el!==board){   // клик внутри круга мишени — дротик втыкается
+    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());
+    pos={x:+p.x.toFixed(1),y:+p.y.toFixed(1),
+      k:-(.42+Math.random()*.18),     // наклон при входе: хвост выше острия
+      h:90+Math.random()*120-60,      // положение руки по горизонтали
+      r:.5+Math.random()*.6};         // поворот оперения вокруг оси
+  }
+  mark(v?el:null);
+  throwDart(v,m,label,pos);
+  if(v)hitFx(e.clientX,e.clientY,v*m,FLY);
+});
+$('players').addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.i!=null){players[+t.dataset.i].name=t.value;showMsg();}
+  else if(t.dataset.c!=null){
+    const i=+t.dataset.c;
+    players[i].color=t.value;
+    t.closest('.pl').style.setProperty('--pc',t.value);
+    if(i===(S.winner??S.turn))$('panel').style.setProperty('--pc',t.value);
+    drawDarts();
+  }
+});
+$('players').addEventListener('click',e=>{
+  const {up,down}=e.target.dataset;
+  if(up!=null)swapPlayers(+up,+up-1);
+  if(down!=null)swapPlayers(+down,+down+1);
+});
+$('shuffle').onclick=shufflePlayers;
+$('miss').onclick=()=>{mark(null);throwDart(0,1,'Мимо',null);};
+$('undo').onclick=()=>{S=JSON.parse(history.pop());mark(null);show('Бросок отменён','');hideWin();render();};
+function startNew(){S=fresh();history=[];mark(null);show('Нажмите на поле мишени','');hideWin();render();}
+$('new').onclick=$('winNew').onclick=startNew;
+['mode','count','dbl'].forEach(id=>$(id).addEventListener('change',()=>{if(!started())startNew();}));
+
+/* ---------- экран победы + салют ---------- */
+const fw=$('fw'), ctx=fw.getContext('2d');
+let parts=[], fwTimer=null, fwRaf=null;
+const sizeCanvas=()=>{fw.width=innerWidth;fw.height=innerHeight;};
+addEventListener('resize',()=>{if(fwRaf)sizeCanvas();});
+
+function burst(){
+  const x=Math.random()*fw.width, y=Math.random()*fw.height*.6+40, hue=Math.random()*360;
+  for(let i=0,n=70+Math.random()*50;i<n;i++){
+    const ang=Math.random()*Math.PI*2, sp=1.5+Math.random()*6.5;
+    parts.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:1,size:2.5+Math.random()*2,
+      color:`hsl(${hue+Math.random()*50-25},100%,${60+Math.random()*15}%)`});
+  }
+  parts.push({x,y,vx:0,vy:0,life:1,size:14,flash:true,color:'#fff'});
+}
+function loop(){
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='rgba(10,16,13,.22)';
+  ctx.fillRect(0,0,fw.width,fw.height);
+  ctx.globalCompositeOperation='lighter';
+  for(const p of parts){
+    if(p.flash)p.life-=.08;
+    else{p.x+=p.vx;p.y+=p.vy;p.vy+=.05;p.vx*=.99;p.life-=.012;}
+    ctx.globalAlpha=Math.max(p.life,0);
+    ctx.fillStyle=p.color;
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,Math.max(p.flash?p.size*p.life:p.size,.5),0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  parts=parts.filter(p=>p.life>0);
+  fwRaf=requestAnimationFrame(loop);
+}
+function celebrate(){
+  const w=S.winner;
+  if(w===null)return;
+  $('winName').textContent=who(w);
+  $('winName').style.color=players[w].color;
+  $('winScreen').classList.add('show');
+  fw.classList.add('show');
+  sizeCanvas();
+  parts=[];burst();burst();burst();
+  clearInterval(fwTimer);
+  fwTimer=setInterval(()=>{burst();if(Math.random()<.6)burst();},600);
+  if(!fwRaf)fwRaf=requestAnimationFrame(loop);
+}
+function hideWin(){
+  clearTimeout(winTimer);
+  $('winScreen').classList.remove('show');
+  fw.classList.remove('show');
+  clearInterval(fwTimer);fwTimer=null;
+  if(fwRaf){cancelAnimationFrame(fwRaf);fwRaf=null;}
+  parts=[];
+  ctx.clearRect(0,0,fw.width,fw.height);
+}
+
+S=fresh();render();
+</script>
+</body>
+</html>
