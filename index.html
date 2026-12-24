@@ -10,6 +10,7 @@
 :root{--bg:#eef1ec;--panel:#fff;--ink:#17231d;--mute:#5d6b63;--line:#ccd4ce;--green:#1b7a45}
 :root[data-theme="dark"]{--bg:#14211b;--panel:#1d2e26;--ink:#eef3ea;--mute:#9db0a4;--line:#34493e;--green:#4bbd7c}
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;overflow-x:hidden;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 
@@ -19,25 +20,26 @@ main{max-width:900px;min-height:100vh;margin:auto;padding:16px;display:flex;flex
 #boardWrap{position:relative;z-index:2;width:min(100%,max(300px,60vh));margin:14px auto 0}
 
 /* Панель: слева текущий ход, справа игроки и очки */
-#panel{--pc:#888;display:grid;grid-template-columns:1fr 1fr;background:var(--panel);border:1px solid var(--line);
+#panel{--pc:#888;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--panel);border:1px solid var(--line);
   border-top:5px solid var(--pc);border-radius:16px;overflow:hidden;transition:border-top-color .3s}
-#status{padding:16px;display:flex;flex-direction:column;gap:12px;border-right:1px solid var(--line)}
-#players{display:flex;flex-direction:column;justify-content:center}
-@media (max-width:700px){
-  #panel{grid-template-columns:1fr}
-  #status{border-right:0;border-bottom:1px solid var(--line)}
-}
+#status{min-width:0;padding:16px;display:flex;flex-direction:column;gap:12px;border-right:1px solid var(--line)}
+#players{min-width:0;display:flex;flex-direction:column;justify-content:center}
 
 select,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
 button:disabled{opacity:.4;cursor:default}
-#theme{margin-left:auto;font-size:18px;line-height:1}
+button,select,input,label{touch-action:manipulation}
+#board,button{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#lang{margin-left:auto;font-weight:600}
+#theme{font-size:18px;line-height:1}
 .num{font-family:Oswald,"Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
 #readout{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
 #pts{font-size:40px;font-weight:600;line-height:1.1}
 
 #board{width:100%;display:block;overflow:visible;touch-action:manipulation}
 #board [data-v]{stroke:#c4c4c4;stroke-width:.7;cursor:pointer}
-#board [data-v]:hover{filter:brightness(1.35)}
+@media (hover:hover){
+  #board [data-v]:hover{filter:brightness(1.35)}
+}
 #board .hit{stroke:#ffd93b;stroke-width:3}
 #board text{fill:#fff;font:600 17px Oswald,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 #dl,#sl{pointer-events:none}
@@ -46,20 +48,20 @@ button:disabled{opacity:.4;cursor:default}
 .pl{--pc:#888;display:flex;align-items:center;gap:10px;padding:8px 14px;border-left:6px solid transparent}
 .pl+.pl{border-top:1px solid var(--line)}
 .pl.on{background:var(--bg);border-left-color:var(--pc)}
-.pl b{font-size:36px;font-weight:600;line-height:1.3;min-width:2.6ch;text-align:right}
-.pl input[data-i]{flex:1;min-width:0;font:inherit;color:inherit;background:transparent;border:0;border-bottom:1px dashed var(--mute);padding:4px 0}
+.pl b{flex:none;font-size:36px;font-weight:600;line-height:1.3;min-width:2.6ch;text-align:right}
+.pl input[data-i]{flex:1 1 0;width:0;min-width:0;font:inherit;color:inherit;background:transparent;border:0;border-radius:0;border-bottom:1px dashed var(--mute);padding:4px 0}
 .pl input[type=color]{width:28px;height:28px;padding:0;border:2px solid var(--line);border-radius:50%;background:none;cursor:pointer;flex:none}
 .pl input[type=color]::-webkit-color-swatch-wrapper{padding:0}
 .pl input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
 .pl input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
-.ord{display:flex;flex-direction:column;gap:2px}
+.ord{display:flex;flex:none;flex-direction:column;gap:2px}
 .ord button{padding:2px 7px;font-size:13px;line-height:1.1;border-radius:5px}
 
 .darts{display:flex;gap:8px}
-.darts span{flex:1;text-align:center;border:1px dashed var(--line);border-radius:8px;padding:8px;font-size:22px}
-#msg{min-height:45px;margin:0;color:var(--green);font-weight:600}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
-.row button{flex:1}
+.darts span{flex:1 1 0;min-width:0;text-align:center;border:1px dashed var(--line);border-radius:8px;padding:8px;font-size:22px}
+#msg{min-height:45px;margin:0;color:var(--green);font-weight:600;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;margin-top:auto}
+.row button{flex:1 1 0;min-width:0}
 
 /* эффекты попадания */
 .hitVal{position:absolute;pointer-events:none;transform:translate(-50%,-50%);font:700 32px Oswald,sans-serif;color:#fff;
@@ -81,31 +83,25 @@ button:disabled{opacity:.4;cursor:default}
 .winCard button{font-size:18px;padding:12px 28px}
 #fw{position:fixed;inset:0;pointer-events:none;z-index:61;display:none}
 #fw.show{display:block}
-/* ---------- телефоны и сенсорные экраны ---------- */
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-button,select,input,label{touch-action:manipulation}
-#board,button{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 
-/* подсветка сектора не «залипает» после касания */
-@media (hover:none){
-  #board [data-v]:hover{filter:none}
-}
-
+/* ---------- телефоны ---------- */
 @media (max-width:700px),(max-height:520px) and (min-width:560px) and (orientation:landscape){
   main{min-height:0;padding:10px;gap:12px;overflow:clip}
   #boardWrap{margin-top:4px}
   #sl g{filter:none}                       /* тень без размытия: анимация легче */
 
   /* настройки внизу, ровной сеткой */
-  .bar{order:3;display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+  .bar{order:3;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:8px}
   .bar select,.bar button{width:100%;min-width:0;min-height:44px}
-  #theme{grid-column:3;grid-row:1;margin:0}
+  #lang{grid-column:3;grid-row:1;margin:0}
+  #theme{grid-column:4;grid-row:1}
   .bar label{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:44px}
   #dbl{width:22px;height:22px;flex:none}
   #new{grid-column:2/-1}
 
   /* панель хода и игроков */
-  #status{padding:12px;gap:10px}
+  #panel{grid-template-columns:minmax(0,1fr)}
+  #status{padding:12px;gap:10px;border-right:0;border-bottom:1px solid var(--line)}
   .row button{min-height:48px}
   .pl{padding:8px 10px;gap:8px}
   .pl b{font-size:32px}
@@ -121,36 +117,56 @@ button,select,input,label{touch-action:manipulation}
 @media (max-height:520px) and (min-width:560px) and (orientation:landscape){
   main{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start}
   #boardWrap{position:sticky;top:10px;width:min(48vw,calc(100vh - 20px));margin:0}
-  #panel{grid-template-columns:1fr}
-  #status{border-right:0;border-bottom:1px solid var(--line)}
   .bar{grid-column:1/-1}
   .winCard .crown{font-size:36px}
   .winCard .winName{font-size:34px}
   .winCard .sub{margin-bottom:12px}
+}
+/* ---------- панель настроек: у каждого элемента своё место ---------- */
+.bar{display:grid;grid-template-columns:100px 150px minmax(0,1fr) 48px 48px;gap:10px;align-items:center}
+.bar select,.bar button{min-height:44px;white-space:nowrap}
+.bar select{width:100%}
+#mode{grid-area:1/1}
+#count{grid-area:1/2}
+.bar label{grid-area:1/3}
+#lang{grid-area:1/4}
+#theme{grid-area:1/5}
+#lang,#theme{width:48px;height:44px;padding:0;margin:0}
+#shuffle{grid-area:2/1/3/3}
+#new{grid-area:2/3;justify-self:start;min-width:150px}
+
+@media (max-width:700px),(max-height:520px) and (min-width:560px) and (orientation:landscape){
+  .bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 48px 48px;gap:8px}
+  #lang{grid-area:1/3}
+  #theme{grid-area:1/4}
+  .bar label{grid-area:2/1/3/-1}
+  #shuffle{grid-area:3/1/4/-1}
+  #new{grid-area:4/1/5/-1;justify-self:stretch;min-width:0}
 }
 </style>
 </head>
 <body>
 <main>
   <div class="bar">
-    <select id="mode" aria-label="Вариант игры"><option value="301" selected>301</option><option value="501">501</option></select>
-    <select id="count" aria-label="Количество игроков"><option value="2">2 игрока</option><option value="3">3 игрока</option><option value="4">4 игрока</option></select>
-    <label><input type="checkbox" id="dbl" checked> финиш только удвоением</label>
-    <button id="shuffle">🎲 Перемешать игроков</button>
-    <button id="new">Новая игра</button>
-    <button id="theme" aria-label="Переключить тему" title="Светлая/тёмная тема">🌙</button>
+    <select id="mode" data-aria="mode"><option value="301" selected>301</option><option value="501">501</option></select>
+    <select id="count" data-aria="countLabel"><option value="2">2 игрока</option><option value="3">3 игрока</option><option value="4">4 игрока</option></select>
+    <label><input type="checkbox" id="dbl" checked> <span data-t="dbl">финиш только удвоением</span></label>
+    <button id="shuffle" data-t="shuffle">🎲 Перемешать игроков</button>
+    <button id="new" data-t="newGame">Новая игра</button>
+    <button id="lang">EN</button>
+    <button id="theme" data-aria="theme">🌙</button>
   </div>
 
   <div id="boardWrap">
-    <svg id="board" viewBox="-228 -228 456 456" role="img" aria-label="Мишень для дартса"></svg>
+    <svg id="board" viewBox="-228 -228 456 456" role="img" data-aria="board"></svg>
   </div>
 
   <section id="panel">
     <div id="status">
-      <div id="readout" aria-live="polite"><div id="name">Нажмите на поле мишени</div><div id="pts" class="num"></div></div>
+      <div id="readout" aria-live="polite"><div id="name"></div><div id="pts" class="num"></div></div>
       <div class="darts num" id="darts"></div>
       <p id="msg" aria-live="polite"></p>
-      <div class="row"><button id="miss">Мимо (0)</button><button id="undo">Отменить бросок</button></div>
+      <div class="row"><button id="miss" data-t="missBtn">Мимо (0)</button><button id="undo" data-t="undo">Отменить бросок</button></div>
     </div>
     <div id="players"></div>
   </section>
@@ -160,10 +176,10 @@ button,select,input,label{touch-action:manipulation}
 <div id="winScreen" role="dialog" aria-live="assertive">
   <div class="winCard">
     <div class="crown">👑</div>
-    <h2>ПОБЕДА</h2>
+    <h2 data-t="win">ПОБЕДА</h2>
     <p class="winName" id="winName"></p>
-    <p class="sub">Поздравляем с выигрышем!</p>
-    <button id="winNew">Новая игра</button>
+    <p class="sub" data-t="congrats">Поздравляем с выигрышем!</p>
+    <button id="winNew" data-t="newGame">Новая игра</button>
   </div>
 </div>
 
@@ -173,6 +189,53 @@ const board=$('board'), boardWrap=$('boardWrap');
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FLY=calm?1:480;       // длительность полёта, мс
 const WOBBLE=calm?1:450;    // дрожание после втыкания, мс
+
+/* ---------- переводы ---------- */
+const T={
+  ru:{
+    title:'Дартс: счётчик 301 и 501',
+    mode:'Вариант игры',countLabel:'Количество игроков',count:n=>`${n} игрока`,
+    dbl:'финиш только удвоением',shuffle:'🎲 Перемешать игроков',newGame:'Новая игра',
+    theme:'Переключить тему',board:'Мишень для дартса',
+    missBtn:'Мимо (0)',undo:'Отменить бросок',
+    tap:'Нажмите на поле мишени',undone:'Бросок отменён',
+    win:'ПОБЕДА',congrats:'Поздравляем с выигрышем!',
+    player:n=>`Игрок ${n}`,nameLabel:n=>`Имя игрока ${n}`,colorLabel:n=>`Цвет игрока ${n}`,
+    up:'Выше',down:'Ниже',
+    hit:(v,m)=>!v?'Мимо':v===50?'Яблочко':v===25?'Внешнее яблочко':m===3?`Утроение ${v}`:m===2?`Удвоение ${v}`:`Сектор ${v}`,
+    msg:{
+      start:p=>`Сейчас ход: ${p}. Можно перемешать игроков до первого броска.`,
+      shuffled:p=>`Порядок перемешан. Сейчас ход: ${p}.`,
+      turn:(p,n,x)=>`Сейчас ход: ${p}. Осталось бросков: ${x}.`,
+      scored:(p,n,x)=>`${p}: набрано ${x}. Сейчас ход: ${n}.`,
+      bust:(p,n)=>`${p}: перебор, очки хода не засчитаны. Сейчас ход: ${n}.`,
+      won:p=>`Победа: ${p}!`
+    }
+  },
+  en:{
+    title:'Darts: 301 and 501 scoreboard',
+    mode:'Game type',countLabel:'Number of players',count:n=>`${n} players`,
+    dbl:'double out only',shuffle:'🎲 Shuffle players',newGame:'New game',
+    theme:'Switch theme',board:'Dartboard',
+    missBtn:'Miss (0)',undo:'Undo throw',
+    tap:'Tap the dartboard',undone:'Throw undone',
+    win:'WINNER',congrats:'Congratulations on your win!',
+    player:n=>`Player ${n}`,nameLabel:n=>`Player ${n} name`,colorLabel:n=>`Player ${n} color`,
+    up:'Move up',down:'Move down',
+    hit:(v,m)=>!v?'Miss':v===50?'Bullseye':v===25?'Outer bull':m===3?`Triple ${v}`:m===2?`Double ${v}`:`Single ${v}`,
+    msg:{
+      start:p=>`Now throwing: ${p}. You can shuffle players before the first throw.`,
+      shuffled:p=>`Order shuffled. Now throwing: ${p}.`,
+      turn:(p,n,x)=>`Now throwing: ${p}. Darts left: ${x}.`,
+      scored:(p,n,x)=>`${p} scored ${x}. Now throwing: ${n}.`,
+      bust:(p,n)=>`${p}: bust, this turn does not count. Now throwing: ${n}.`,
+      won:p=>`Winner: ${p}!`
+    }
+  }
+};
+let lang;
+try{lang=localStorage.getItem('darts-lang');}catch(e){}
+if(!T[lang])lang='ru';
 
 /* ---------- мишень ---------- */
 const order=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
@@ -210,19 +273,46 @@ applyTheme();
 
 /* ---------- состояние ---------- */
 const players=['#e53935','#1e88e5','#43a047','#fb8c00'].map(color=>({name:'',color}));
-const who=i=>players[i].name.trim()||`Игрок ${i+1}`;
-let S, history=[], uid=0, fly=null, winTimer=null;
+const who=i=>players[i].name.trim()||T[lang].player(i+1);
+let S, history=[], uid=0, fly=null, winTimer=null, read={k:'tap',points:''};
 const started=()=>history.length>0;
-const showMsg=()=>$('msg').textContent=S.msg.replace(/\{(\d)\}/g,(_,i)=>who(+i));
-const show=(label,points)=>{$('name').textContent=label;$('pts').textContent=points===''?'':'+'+points;};
+
+/* S.msg хранит ключ и данные, а не готовый текст, поэтому сообщение переводится на лету */
+function showMsg(){
+  const {k,p,n,x}=S.msg;
+  $('msg').textContent=T[lang].msg[k](who(p),n==null?'':who(n),x);
+}
+function showRead(){
+  const {k,points,v,m}=read;
+  $('name').textContent=k==='hit'?T[lang].hit(v,m):T[lang][k];
+  $('pts').textContent=points===''?'':'+'+points;
+}
+function show(k,points='',v=0,m=1){read={k,points,v,m};showRead();}
+
+function applyLang(){
+  const L=T[lang];
+  document.documentElement.lang=lang;
+  document.title=L.title;
+  document.querySelectorAll('[data-t]').forEach(el=>el.textContent=L[el.dataset.t]);
+  document.querySelectorAll('[data-aria]').forEach(el=>el.setAttribute('aria-label',L[el.dataset.aria]));
+  [...$('count').options].forEach(o=>o.textContent=L.count(o.value));
+  $('theme').title=L.theme;
+  $('lang').textContent=lang==='ru'?'EN':'RU';
+  $('lang').title=lang==='ru'?'Switch to English':'Переключить на русский';
+  $('lang').setAttribute('aria-label',$('lang').title);
+  try{localStorage.setItem('darts-lang',lang);}catch(e){}
+  showRead();
+  render();
+}
+$('lang').onclick=()=>{lang=lang==='ru'?'en':'ru';applyLang();};
 
 function fresh(){
   const start=+$('mode').value;
   return {start,dbl:$('dbl').checked,scores:Array(+$('count').value).fill(start),turn:0,turnStart:start,
-    darts:[],marks:[],winner:null,msg:'Сейчас ход: {0}. Можно перемешать игроков до первого броска.'};
+    darts:[],marks:[],winner:null,msg:{k:'start',p:0}};
 }
 
-function throwDart(v,m,label,pos){
+function throwDart(v,m,pos){
   if(S.winner!==null)return;
   history.push(JSON.stringify(S));
   if(S.darts.length===3){S.darts=[];S.marks=[];}       // новый ход — старые дротики выдёргиваются
@@ -230,21 +320,21 @@ function throwDart(v,m,label,pos){
   S.darts.push(points);
   if(pos){fly=++uid;S.marks.push({...pos,p,id:fly});}
   const bust=left<0||(S.dbl&&(left===1||(left===0&&!(m===2||v===50))));
-  if(bust){S.scores[p]=S.turnStart;next(`{${p}}: перебор, очки хода не засчитаны.`);}
+  if(bust){S.scores[p]=S.turnStart;next('bust',p);}
   else{
     S.scores[p]=left;
-    if(left===0){S.winner=p;S.msg=`Победа: {${p}}!`;}
-    else if(S.darts.length===3)next(`{${p}}: набрано ${S.turnStart-left}.`);
-    else S.msg=`Сейчас ход: {${p}}. Осталось бросков: ${3-S.darts.length}.`;
+    if(left===0){S.winner=p;S.msg={k:'won',p};}
+    else if(S.darts.length===3)next('scored',p,S.turnStart-left);
+    else S.msg={k:'turn',p,x:3-S.darts.length};
   }
-  show(label,points);
+  show('hit',points,v,m);
   render();
   if(S.winner!==null)winTimer=setTimeout(celebrate,FLY+WOBBLE);
 }
-function next(text){
+function next(k,p,x){
   S.turn=(S.turn+1)%S.scores.length;
   S.turnStart=S.scores[S.turn];
-  S.msg=`${text} Сейчас ход: {${S.turn}}.`;
+  S.msg={k,p,n:S.turn,x};
   while(S.darts.length<3)S.darts.push('–');
 }
 
@@ -258,21 +348,21 @@ function shufflePlayers(){
   const n=S.scores.length;
   if(S.winner!==null||started()||n<2)return;
   for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[players[i],players[j]]=[players[j],players[i]];}
-  S.msg='Порядок перемешан. Сейчас ход: {0}.';
+  S.msg={k:'shuffled',p:0};
   render();
 }
 
 function render(){
-  const n=S.scores.length, canOrder=S.winner===null&&!started(), act=S.winner??S.turn;
+  const L=T[lang], n=S.scores.length, canOrder=S.winner===null&&!started(), act=S.winner??S.turn;
   $('panel').style.setProperty('--pc',players[act].color);
   $('players').innerHTML=S.scores.map((s,i)=>`
     <div class="pl${i===act?' on':''}" style="--pc:${players[i].color}">
       <div class="ord">
-        <button data-up="${i}" title="Выше"${i===0||!canOrder?' disabled':''}>▲</button>
-        <button data-down="${i}" title="Ниже"${i===n-1||!canOrder?' disabled':''}>▼</button>
+        <button data-up="${i}" title="${L.up}" aria-label="${L.up}"${i===0||!canOrder?' disabled':''}>▲</button>
+        <button data-down="${i}" title="${L.down}" aria-label="${L.down}"${i===n-1||!canOrder?' disabled':''}>▼</button>
       </div>
-      <input type="color" data-c="${i}" value="${players[i].color}" title="Цвет игрока" aria-label="Цвет игрока ${i+1}">
-      <input data-i="${i}" maxlength="20" placeholder="Игрок ${i+1}" aria-label="Имя игрока ${i+1}" autocomplete="off">
+      <input type="color" data-c="${i}" value="${players[i].color}" title="${L.colorLabel(i+1)}" aria-label="${L.colorLabel(i+1)}">
+      <input data-i="${i}" maxlength="20" placeholder="${L.player(i+1)}" aria-label="${L.nameLabel(i+1)}" autocomplete="off">
       <b class="num">${s}</b>
     </div>`).join('');
   $('players').querySelectorAll('[data-i]').forEach(el=>el.value=players[+el.dataset.i].name);
@@ -454,7 +544,6 @@ function hitFx(cx,cy,points,delay){
 board.addEventListener('click',e=>{
   if(S.winner!==null)return;
   const el=e.target, v=+(el.dataset.v||0), m=+(el.dataset.m||1);
-  const label=!v?'Мимо':v===50?'Яблочко':v===25?'Внешнее яблочко':m===3?`Утроение ${v}`:m===2?`Удвоение ${v}`:`Сектор ${v}`;
   let pos=null;
   if(el!==board){   // клик внутри круга мишени — дротик втыкается
     const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());
@@ -464,7 +553,7 @@ board.addEventListener('click',e=>{
       r:.5+Math.random()*.6};         // поворот оперения вокруг оси
   }
   mark(v?el:null);
-  throwDart(v,m,label,pos);
+  throwDart(v,m,pos);
   if(v)hitFx(e.clientX,e.clientY,v*m,FLY);
 });
 $('players').addEventListener('input',e=>{
@@ -484,9 +573,9 @@ $('players').addEventListener('click',e=>{
   if(down!=null)swapPlayers(+down,+down+1);
 });
 $('shuffle').onclick=shufflePlayers;
-$('miss').onclick=()=>{mark(null);throwDart(0,1,'Мимо',null);};
-$('undo').onclick=()=>{S=JSON.parse(history.pop());mark(null);show('Бросок отменён','');hideWin();render();};
-function startNew(){S=fresh();history=[];mark(null);show('Нажмите на поле мишени','');hideWin();render();}
+$('miss').onclick=()=>{mark(null);throwDart(0,1,null);};
+$('undo').onclick=()=>{S=JSON.parse(history.pop());mark(null);show('undone');hideWin();render();};
+function startNew(){S=fresh();history=[];mark(null);show('tap');hideWin();render();}
 $('new').onclick=$('winNew').onclick=startNew;
 ['mode','count','dbl'].forEach(id=>$(id).addEventListener('change',()=>{if(!started())startNew();}));
 
@@ -546,7 +635,7 @@ function hideWin(){
   ctx.clearRect(0,0,fw.width,fw.height);
 }
 
-S=fresh();render();
+S=fresh();applyLang();
 </script>
 </body>
 </html>
